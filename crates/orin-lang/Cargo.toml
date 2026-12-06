@@ -1,0 +1,11 @@
+[package]
+name = "orin-lang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A small, embeddable scripting language written in Rust."
+[lib]
+name = "orin_lang"
+path = "src/lib.rs"
+
+[dependencies]

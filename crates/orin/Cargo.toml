@@ -1,0 +1,11 @@
+[package]
+name = "orin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Command-line runner for the Orin scripting language."
+[[bin]]
+name = "orin"
+path = "src/main.rs"
+[dependencies]
+orin-lang = { path = "../orin-lang" }
