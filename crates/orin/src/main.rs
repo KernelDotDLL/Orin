@@ -1,7 +1,6 @@
-use std::fmt::format;
+use orin_lang::Lexer;
 use std::fs;
 use std::process::ExitCode;
-use orin_lang::Lexer;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -10,6 +9,47 @@ fn main() -> ExitCode {
             println!("{}", orin_lang::about());
             ExitCode::SUCCESS
         },
+        Some("check") => {
+            let Some(path) = args.get(1) else {
+                eprintln!("usage: orin check <file>");
+                return ExitCode::from(2);
+            };
+            let source = fs::read_to_string(path).unwrap_or_else(|err| {
+                eprintln!("failed to read `{path}`: {err}");
+                std::process::exit(1);
+            });
+            match orin_lang::parse(&source, path) {
+                Ok(ast) => {
+                    println!("ok: {} statement(s)", ast.len());
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    eprintln!("{}", err.render(&source));
+                    ExitCode::from(1)
+                }
+            }
+        },
+        Some("ast") => {
+            let Some(path) = args.get(1) else {
+                eprintln!("usage: orin ast <file>");
+                return ExitCode::from(2);
+            };
+            let source = fs::read_to_string(path).unwrap_or_else(|err| {
+                eprintln!("failed to read `{path}`: {err}");
+                std::process::exit(1);
+            });
+            match orin_lang::parse(&source, path) {
+                Ok(ast) => {
+                    print!("{}", orin_lang::ast::pretty_program(&ast));
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    eprintln!("{}", err.render(&source));
+                    ExitCode::from(1)
+                }
+            }
+        },
+
         Some("tokens") => {
             let Some(path) = args.get(1) else {
                 eprintln!("usage: orin tokens <file>");

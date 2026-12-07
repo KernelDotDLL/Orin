@@ -33,6 +33,7 @@ impl Token {
         Self { kind, span }
     }
 }
+
 impl TokenKind {
     pub fn describe(&self) -> String {
         match self {
