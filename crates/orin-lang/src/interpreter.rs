@@ -6,6 +6,7 @@
 //! with a loop over instructions.
 
 use crate::ast::{BinaryOp, Expr, ExprKind, LogicalOp, Stmt, StmtKind, UnaryOp};
+use crate::environment::{EnvRef, Environment};
 use crate::error::{ErrorKind, OrinError, OrinResult, TraceFrame};
 use crate::span::Span;
 use crate::value::{Arity, Function, NativeFunction, Value};
@@ -13,7 +14,6 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use crate::environment::{EnvRef, Environment};
 
 /// Where `print` writes. A host can capture output instead of printing it.
 pub enum Output {
@@ -198,14 +198,14 @@ impl Interpreter {
                     ErrorKind::Runtime,
                     "`return` cannot be used at module top level",
                 )
-                    .with_source(display_name.to_string()))
+                .with_source(display_name.to_string()))
             }
             Flow::Break | Flow::Continue => {
                 return Err(OrinError::new(
                     ErrorKind::Runtime,
                     "loop control cannot be used at module top level",
                 )
-                    .with_source(display_name.to_string()))
+                .with_source(display_name.to_string()))
             }
         }
 
@@ -534,8 +534,8 @@ impl Interpreter {
                 Ok(Value::map(values))
             }
             ExprKind::Function(decl) => {
-                // A named task expression gets a private scope holding its
-                // own name, so `task fact(n) then give fact(n - 1); done`
+                // A named function expression gets a private scope holding its
+                // own name, so `fn fact(n) { ... fact(n - 1) ... }`
                 // can call itself without leaking `fact` outward.
                 let closure = if decl.name.is_some() {
                     Environment::child(env)
@@ -651,7 +651,7 @@ impl Interpreter {
         }
     }
 
-    /// Call any callable value: a user task or a host native function.
+    /// Call any callable value: a user function or a host native function.
     pub fn call_value(&mut self, callee: Value, args: Vec<Value>, span: Span) -> OrinResult<Value> {
         if self.call_depth >= self.max_call_depth {
             return Err(self.limit_error(
@@ -759,7 +759,7 @@ impl Interpreter {
         }
     }
 
-    /// Call a global task by name. This is the simplest embedding hook.
+    /// Call a global function by name. This is the simplest embedding hook.
     pub fn call_global(&mut self, name: &str, args: Vec<Value>) -> OrinResult<Value> {
         let callee =
             self.globals.borrow().get(name).ok_or_else(|| {
@@ -1284,7 +1284,7 @@ mod tests {
                 var _secret = 1;
             "#,
         )
-            .unwrap();
+        .unwrap();
         let main = r#"
             use "./math.orin" as math;
             print math.square(5);

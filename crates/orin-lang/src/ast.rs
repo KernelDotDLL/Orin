@@ -5,8 +5,8 @@
 //! keeps a `Span` so errors can point back at the source
 //! -------------------------------------------------------------------------
 
-use std::rc::Rc;
 use crate::Span;
+use std::rc::Rc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
@@ -44,13 +44,13 @@ pub enum ExprKind {
     },
     List(Vec<Expr>),
     Map(Vec<(String, Expr)>),
-    Function(Rc<FunctionDecl>)
+    Function(Rc<FunctionDecl>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expr {
     pub kind: ExprKind,
-    pub span: Span
+    pub span: Span,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,7 +110,7 @@ impl BinaryOp {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LogicalOp {
     And,
-    Or
+    Or,
 }
 
 impl LogicalOp {
@@ -253,7 +253,8 @@ fn pretty_stmt(stmt: &Stmt, level: usize, out: &mut String) {
             pad(level, out);
             out.push_str("}\n");
         }
-        StmtKind::ForIn {name,
+        StmtKind::ForIn {
+            name,
             iterable,
             body,
         } => {
@@ -316,7 +317,7 @@ fn pretty_stmt(stmt: &Stmt, level: usize, out: &mut String) {
     }
 }
 
-pub fn pretty_expr(expr: &Expr) -> String  {
+pub fn pretty_expr(expr: &Expr) -> String {
     match &expr.kind {
         ExprKind::Number(n) => format!("{n}"),
         ExprKind::Str(s) => format!("{s:?}"),
@@ -325,10 +326,11 @@ pub fn pretty_expr(expr: &Expr) -> String  {
         ExprKind::Variable(name) => name.clone(),
         ExprKind::Unary { op, expr } => format!("({}{})", op.symbol(), pretty_expr(expr)),
         ExprKind::Binary { op, left, right } => {
-            format!("({} {} {})",
-                    pretty_expr(left),
-                    op.symbol(),
-                    pretty_expr(right)
+            format!(
+                "({} {} {})",
+                pretty_expr(left),
+                op.symbol(),
+                pretty_expr(right)
             )
         }
         ExprKind::Logical { op, left, right } => {

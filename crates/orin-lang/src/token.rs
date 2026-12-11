@@ -1,5 +1,5 @@
-use std::fmt;
 use crate::span::Span;
+use std::fmt;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Token {
@@ -10,22 +10,58 @@ pub struct Token {
 #[derive(Clone, Debug, PartialEq)]
 pub enum TokenKind {
     // Literals.
-    Number(f64), Str(String), Ident(String),
+    Number(f64),
+    Str(String),
+    Ident(String),
 
     // Keywords.
-    Var, Print, If, Else, While, For, In, Fn,
-    Return, Break, Continue, Use, As, True, False, Nil,
+    Var,
+    Print,
+    If,
+    Else,
+    While,
+    For,
+    In,
+    Fn,
+    Return,
+    Break,
+    Continue,
+    Use,
+    As,
+    True,
+    False,
+    Nil,
 
     // Operators.
-    Plus, Minus, Star, Slash, Percent, Arrow, // =>
-    Assign, // =, kept so we can give a helpful error lol
-    Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual, And,
-    Or, Not,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Percent,
+    Arrow,  // =>
+    Assign, // =, kept so we can give a helpful error
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    And,
+    Or,
+    Not,
 
     // Punctuation.
-    LParen, RParen, LBracket,
-    RBracket, LBrace, RBrace,
-    Comma, Dot, Colon, Semi, Eof,
+    LParen,
+    RParen,
+    LBracket,
+    RBracket,
+    LBrace,
+    RBrace,
+    Comma,
+    Dot,
+    Colon,
+    Semi,
+    Eof,
 }
 
 impl Token {
@@ -89,7 +125,7 @@ impl TokenKind {
             TokenKind::Colon => ":",
             TokenKind::Semi => ";",
             TokenKind::Eof => "<eof>",
-            TokenKind::Number(_) | TokenKind::Str(_) | TokenKind::Ident(_) => "<literal>"
+            TokenKind::Number(_) | TokenKind::Str(_) | TokenKind::Ident(_) => "<literal>",
         }
     }
 }

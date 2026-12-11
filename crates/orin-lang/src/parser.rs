@@ -505,8 +505,7 @@ impl Parser {
                         break;
                     }
                 }
-                let rparen =
-                    self.expect(TokenKind::RParen, "expected `)` after call argu‐ments")?;
+                let rparen = self.expect(TokenKind::RParen, "expected `)` after call arguments")?;
                 let span = expr.span.merge(rparen.span);
                 expr = Expr::new(
                     ExprKind::Call {
@@ -518,7 +517,7 @@ impl Parser {
             } else if self.at(&TokenKind::LBracket) {
                 self.advance();
                 let index = self.parse_expression()?;
-                let rbracket = self.expect(TokenKind::RBracket, "expected `]` after the in‐dex")?;
+                let rbracket = self.expect(TokenKind::RBracket, "expected `]` after the index")?;
                 let span = expr.span.merge(rbracket.span);
                 expr = Expr::new(
                     ExprKind::Index {
@@ -556,11 +555,7 @@ impl Parser {
             TokenKind::Ident(name) => Ok(Expr::new(ExprKind::Variable(name), token.span)),
             TokenKind::LParen => {
                 let mut inner = self.parse_expression()?;
-                let rparen = self.expect(
-                    TokenKind::RParen,
-                    "expected `)` to close the
-group",
-                )?;
+                let rparen = self.expect(TokenKind::RParen, "expected `)` to close the group")?;
                 inner.span = token.span.merge(rparen.span);
                 Ok(inner)
             }
@@ -669,4 +664,189 @@ fn is_assignable(expr: &Expr) -> bool {
         expr.kind,
         ExprKind::Variable(_) | ExprKind::Index { .. } | ExprKind::Field { .. }
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::Lexer;
+
+    fn parse(src: &str) -> Vec<Stmt> {
+        let tokens = Lexer::new(src, "test.orin").tokenize().unwrap();
+        Parser::new(tokens, "test.orin").parse_program().unwrap()
+    }
+
+    fn parse_err(src: &str) -> OrinError {
+        let tokens = Lexer::new(src, "test.orin").tokenize().unwrap();
+        Parser::new(tokens, "test.orin")
+            .parse_program()
+            .unwrap_err()
+    }
+
+    fn var_value(stmt: &Stmt) -> &Expr {
+        match &stmt.kind {
+            StmtKind::VarDecl { value, .. } => value,
+            other => panic!("expected declaration, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_declaration_and_print() {
+        let stmts = parse("var x = 1 + 2; print x, 3;");
+        assert_eq!(stmts.len(), 2);
+        assert!(matches!(stmts[0].kind, StmtKind::VarDecl { .. }));
+        assert!(matches!(stmts[1].kind, StmtKind::Print(_)));
+    }
+
+    #[test]
+    fn multiplication_binds_tighter_than_addition() {
+        let stmts = parse("var x = 1 + 2 * 3;");
+        match &var_value(&stmts[0]).kind {
+            ExprKind::Binary {
+                op: BinaryOp::Add,
+                left,
+                right,
+            } => {
+                assert!(matches!(left.kind, ExprKind::Number(1.0)));
+                assert!(matches!(
+                    right.kind,
+                    ExprKind::Binary {
+                        op: BinaryOp::Mul,
+                        ..
+                    }
+                ));
+            }
+            other => panic!("expected add at the top, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn subtraction_is_left_associative() {
+        let stmts = parse("var x = 10 - 3 - 2;");
+        match &var_value(&stmts[0]).kind {
+            ExprKind::Binary {
+                op: BinaryOp::Sub,
+                left,
+                right,
+            } => {
+                assert!(matches!(
+                    left.kind,
+                    ExprKind::Binary {
+                        op: BinaryOp::Sub,
+                        ..
+                    }
+                ));
+                assert!(matches!(right.kind, ExprKind::Number(2.0)));
+            }
+            other => panic!("expected subtraction, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_if_else_if_else() {
+        let stmts = parse("if x > 1 { print 1; } else if x > 0 { print 0; } else { print -1; }");
+        match &stmts[0].kind {
+            StmtKind::If {
+                branches,
+                otherwise,
+            } => {
+                assert_eq!(branches.len(), 2);
+                assert!(otherwise.is_some());
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_loops_and_functions() {
+        let stmts = parse(
+            "while x < 3 { x => x + 1; }\n\
+             for n in [1, 2, 3] { print n; }\n\
+             fn add(a, b) { return a + b; }",
+        );
+        assert_eq!(stmts.len(), 3);
+        assert!(matches!(stmts[0].kind, StmtKind::While { .. }));
+        assert!(matches!(stmts[1].kind, StmtKind::ForIn { .. }));
+        match &stmts[2].kind {
+            StmtKind::FnDecl(decl) => {
+                assert_eq!(decl.params, vec!["a", "b"]);
+                assert_eq!(decl.name.as_deref(), Some("add"));
+            }
+            other => panic!("expected function, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_assignment_to_name_index_and_field() {
+        let stmts = parse("x => 1; list[0] => 2; map.key => 3;");
+        assert_eq!(stmts.len(), 3);
+        for stmt in stmts {
+            assert!(matches!(stmt.kind, StmtKind::Assign { .. }));
+        }
+    }
+
+    #[test]
+    fn parses_collections_and_calls() {
+        let stmts = parse("var x = {\"a\": [1, 2,], b: 3,}; print f(1, x.a);");
+        assert!(matches!(var_value(&stmts[0]).kind, ExprKind::Map(_)));
+        assert!(matches!(stmts[1].kind, StmtKind::Print(_)));
+    }
+
+    #[test]
+    fn parses_anonymous_function_and_use() {
+        let stmts = parse("var f = fn(x) { return x * 2; }; use \"m.orin\" as m; var g = fn fib(n) { return n; };");
+        assert_eq!(stmts.len(), 3);
+        assert!(matches!(var_value(&stmts[0]).kind, ExprKind::Function(_)));
+        assert!(matches!(stmts[1].kind, StmtKind::Use { .. }));
+        assert!(matches!(var_value(&stmts[2]).kind, ExprKind::Function(_)));
+    }
+
+    #[test]
+    fn parses_bare_blocks_and_optional_semicolons() {
+        let stmts = parse("{ var x = 1; print x; }; if true { print 1; } while false { }");
+        assert_eq!(stmts.len(), 3);
+        assert!(matches!(stmts[0].kind, StmtKind::Block(_)));
+        assert!(matches!(stmts[1].kind, StmtKind::If { .. }));
+    }
+
+    #[test]
+    fn missing_brace_reports_the_end_of_the_block() {
+        let err = parse_err("if true { print 1;");
+        assert_eq!(err.kind, ErrorKind::Parse);
+        assert!(err.message.contains("`}`"));
+        assert!(err.message.contains("close the block"));
+    }
+
+    #[test]
+    fn bad_assignment_target_is_rejected() {
+        let err = parse_err("1 => 2;");
+        assert!(err.message.contains("only a name"));
+    }
+
+    #[test]
+    fn equals_gives_a_helpful_error() {
+        let err = parse_err("var x => 1;");
+        assert!(err.message.contains("var"));
+        let err = parse_err("x = 1;");
+        assert!(err.message.contains("=>"));
+    }
+
+    #[test]
+    fn duplicate_parameter_is_rejected() {
+        let err = parse_err("fn f(a, a) { return a; }");
+        assert!(err.message.contains("duplicate parameter"));
+    }
+
+    #[test]
+    fn duplicate_map_key_is_rejected() {
+        let err = parse_err("var m = {a: 1, a: 2};");
+        assert!(err.message.contains("duplicate map key"));
+    }
+
+    #[test]
+    fn empty_blocks_and_maps_are_distinguished_by_context() {
+        let stmts = parse("if true { } var m = {};");
+        assert!(matches!(stmts[0].kind, StmtKind::If { .. }));
+        assert!(matches!(var_value(&stmts[1]).kind, ExprKind::Map(_)));
+    }
 }

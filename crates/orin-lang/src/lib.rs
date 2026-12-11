@@ -4,6 +4,7 @@
 //! public embedding API. The `orin` binary is only one possible host.
 
 pub mod ast;
+pub mod environment;
 pub mod error;
 pub mod interpreter;
 pub mod lexer;
@@ -13,9 +14,9 @@ pub mod stdlib;
 pub mod token;
 pub mod value;
 pub mod vm;
-mod environment;
 
 pub use ast::{BinaryOp, Expr, ExprKind, FunctionDecl, LogicalOp, Stmt, StmtKind, UnaryOp};
+pub use environment::{EnvRef, Environment};
 pub use error::{ErrorKind, OrinError, OrinResult, TraceFrame};
 pub use interpreter::{Interpreter, Output};
 pub use lexer::Lexer;
@@ -42,7 +43,7 @@ pub fn parse(source: &str, source_name: &str) -> OrinResult<Vec<Stmt>> {
 }
 
 /// True when a REPL line needs more input: the parser reached the end of the
-/// text while still expecting something (a `done`, `)`, `;`, and so on).
+/// text while still expecting something (a `}`, `)`, `;`, and so on).
 /// Real errors in the middle of the line are reported immediately.
 pub fn is_incomplete(source: &str) -> bool {
     let tokens = match Lexer::new(source, "<repl>").tokenize() {

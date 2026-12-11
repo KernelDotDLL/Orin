@@ -4,10 +4,14 @@ use std::fmt;
 /// Pretty much self-explanatory, type of errors that we might encounter
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
-    Lex, Parse,
-    Compile, Runtime,
-    Type, Name,
-    Module, Limit
+    Lex,
+    Parse,
+    Compile,
+    Runtime,
+    Type,
+    Name,
+    Module,
+    Limit,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TraceFrame {
@@ -80,21 +84,21 @@ impl OrinError {
         let mut out = format!("{} error: {}", self.kind, self.message);
         if let Some(span) = self.span {
             let name = self.source_name.as_deref().unwrap_or("<input>");
-            out.push_str(&format!("\n --> {}:{}:{}", name, span.line, span.column));
+            out.push_str(&format!("\n  --> {}:{}:{}", name, span.line, span.column));
             if let Some(line) = source.lines().nth((span.line as usize).saturating_sub(1)) {
-                out.push_str(&format!("\n |\n{:>4} | {}", span.line, line));
+                out.push_str(&format!("\n   |\n{:>4} | {}", span.line, line));
                 let padded: String = line
                     .chars()
                     .take((span.column).saturating_sub(1) as usize)
                     .map(|c| if c == '\t' { '\t' } else { ' ' })
                     .collect();
                 let width = span.end.saturating_sub(span.start).min(line.len()).max(1);
-                out.push_str(&format!("\n | {}^", padded));
+                out.push_str(&format!("\n   | {}^", padded));
                 if width > 1 {
                     out.push_str(&"~".repeat(width - 1));
                 }
             } else if span.start >= source.len() {
-                out.push_str("\n = note: reached the end of the file");
+                out.push_str("\n   = note: reached the end of the file");
             }
         }
         for frame in self.trace.iter().rev() {
@@ -104,7 +108,7 @@ impl OrinError {
                 (None, Some(span)) => format!(" at {}:{}", span.line, span.column),
                 (None, None) => String::new(),
             };
-            out.push_str(&format!("\n in {}{}", frame.function, location));
+            out.push_str(&format!("\n  in {}{}", frame.function, location));
         }
         out
     }
@@ -117,5 +121,20 @@ impl fmt::Display for OrinError {
             write!(f, " (line {}, column {})", span.line, span.column)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn render_aligns_the_caret_block() {
+        let error = OrinError::at(ErrorKind::Runtime, "boom", Span::new(4, 8, 1, 5))
+            .with_source("test.orin");
+        let text = error.render("var x = 1;");
+        assert!(text.contains("  --> test.orin:1:5"));
+        assert!(text.contains("   |"));
+        assert!(text.contains("   |     ^~~~"));
     }
 }

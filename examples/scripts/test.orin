@@ -1,0 +1,10 @@
+use "./modules/math.orin" as math;
+
+var name = "Orin";
+var age = 18;
+
+fn show_name(name) {
+    print("Your name is : " + name);
+}
+
+show_name(name);

@@ -6,7 +6,7 @@
 //! ```text
 //! global  { x: 1 }
 //!   block { y: 2 }      y -> 2, x -> 1
-//!     task { z: 3 }     z -> 3, y -> 2, x -> 1
+//!     function call { z: 3 }   z -> 3, y -> 2, x -> 1
 //! ```
 //!
 //! `Rc<RefCell<...>>` is the key Rust ingredient. `Rc` lets several tasks

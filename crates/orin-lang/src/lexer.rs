@@ -1,7 +1,7 @@
-use std::str::CharIndices;
 use crate::error::{ErrorKind, OrinError, OrinResult};
 use crate::span::Span;
 use crate::token::{Token, TokenKind};
+use std::str::CharIndices;
 
 /// here is a cool reality. in my first versions of making lexers i never actually considered to have lines and columns
 /// so it was practically lost, and you could never know where the code actually failed
@@ -57,7 +57,7 @@ impl<'a> Lexer<'a> {
 
     /// Look at the character after the current one, without consuming it.
     fn peek_next(&self) -> Option<char> {
-        self.chars.clone().next().map(| (_, c) | c)
+        self.chars.clone().next().map(|(_, c)| c)
     }
 
     /// Ok this is here the actual magic happens lol
@@ -76,7 +76,7 @@ impl<'a> Lexer<'a> {
                 self.bump();
                 while let Some((_, c)) = self.current {
                     if c == '\n' {
-                        break
+                        break;
                     }
                     self.bump();
                 }
@@ -264,8 +264,7 @@ impl<'a> Lexer<'a> {
                 let end = self.offset();
                 let span = Span::new(start, end, start_line, start_column);
                 if !closed {
-                    return Err(self.error("unterminated string (missing closing `\"`)", span)
-                    );
+                    return Err(self.error("unterminated string (missing closing `\"`)", span));
                 }
                 tokens.push(Token::new(TokenKind::Str(value), span));
                 continue;
@@ -318,9 +317,206 @@ impl<'a> Lexer<'a> {
 
         tokens.push(Token::new(
             TokenKind::Eof,
-            Span::new(self.input.len(), self.input.len(), self.line, self.column)
+            Span::new(self.input.len(), self.input.len(), self.line, self.column),
         ));
 
         Ok(tokens)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kinds(src: &str) -> Vec<TokenKind> {
+        Lexer::new(src, "test.orin")
+            .tokenize()
+            .unwrap()
+            .into_iter()
+            .map(|t| t.kind)
+            .collect()
+    }
+
+    fn spans(src: &str) -> Vec<(u32, u32)> {
+        Lexer::new(src, "test.orin")
+            .tokenize()
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.span.line, t.span.column))
+            .collect()
+    }
+
+    #[test]
+    fn lexes_a_declaration() {
+        assert_eq!(
+            kinds("var base = 12;"),
+            vec![
+                TokenKind::Var,
+                TokenKind::Ident("base".into()),
+                TokenKind::Assign,
+                TokenKind::Number(12.0),
+                TokenKind::Semi,
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn tracks_line_and_column() {
+        assert_eq!(
+            spans("var x = 1;\n  print(x);"),
+            vec![
+                (1, 1),
+                (1, 5),
+                (1, 7),
+                (1, 9),
+                (1, 10),
+                (2, 3),
+                (2, 8),
+                (2, 9),
+                (2, 10),
+                (2, 11),
+                (2, 12)
+            ]
+        );
+    }
+
+    #[test]
+    fn all_keywords() {
+        assert_eq!(
+            kinds("var print if else while for in fn return break continue use as true false nil and or not"),
+            vec![
+                TokenKind::Var,
+                TokenKind::Print,
+                TokenKind::If,
+                TokenKind::Else,
+                TokenKind::While,
+                TokenKind::For,
+                TokenKind::In,
+                TokenKind::Fn,
+                TokenKind::Return,
+                TokenKind::Break,
+                TokenKind::Continue,
+                TokenKind::Use,
+                TokenKind::As,
+                TokenKind::True,
+                TokenKind::False,
+                TokenKind::Nil,
+                TokenKind::And,
+                TokenKind::Or,
+                TokenKind::Not,
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn comments_are_ignored() {
+        assert_eq!(
+            kinds("// hello\n1; /* block */ 2;"),
+            vec![
+                TokenKind::Number(1.0),
+                TokenKind::Semi,
+                TokenKind::Number(2.0),
+                TokenKind::Semi,
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn two_character_operators_including_arrow() {
+        assert_eq!(
+            kinds("=> == != <= >= && ||"),
+            vec![
+                TokenKind::Arrow,
+                TokenKind::Equal,
+                TokenKind::NotEqual,
+                TokenKind::LessEqual,
+                TokenKind::GreaterEqual,
+                TokenKind::And,
+                TokenKind::Or,
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn arrow_is_not_a_minus() {
+        assert_eq!(
+            kinds("x => 1; y - 1;"),
+            vec![
+                TokenKind::Ident("x".into()),
+                TokenKind::Arrow,
+                TokenKind::Number(1.0),
+                TokenKind::Semi,
+                TokenKind::Ident("y".into()),
+                TokenKind::Minus,
+                TokenKind::Number(1.0),
+                TokenKind::Semi,
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn string_escapes() {
+        assert_eq!(
+            kinds(r#""a\nb\t\"c\"""#),
+            vec![TokenKind::Str("a\nb\t\"c\"".into()), TokenKind::Eof]
+        );
+    }
+
+    #[test]
+    fn number_forms() {
+        assert_eq!(
+            kinds("1 1.5 1e3 1E-3 2.5e+2"),
+            vec![
+                TokenKind::Number(1.0),
+                TokenKind::Number(1.5),
+                TokenKind::Number(1000.0),
+                TokenKind::Number(0.001),
+                TokenKind::Number(250.0),
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn words_are_not_keywords_by_accident() {
+        assert_eq!(
+            kinds("kosher printer llama"),
+            vec![
+                TokenKind::Ident("kosher".into()),
+                TokenKind::Ident("printer".into()),
+                TokenKind::Ident("llama".into()),
+                TokenKind::Eof
+            ]
+        );
+    }
+
+    #[test]
+    fn unterminated_string_is_an_error_with_a_span() {
+        let err = Lexer::new("\"oops", "x.orin").tokenize().unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Lex);
+        assert_eq!(err.span.unwrap().line, 1);
+        assert!(err.message.contains("unterminated string"));
+    }
+
+    #[test]
+    fn unexpected_character_is_an_error() {
+        let err = Lexer::new("var x = 1 @ 2;", "x.orin")
+            .tokenize()
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Lex);
+        assert_eq!(err.span.unwrap().column, 11);
+    }
+
+    #[test]
+    fn block_comment_terminates() {
+        assert_eq!(
+            kinds("/* a */ 3;"),
+            vec![TokenKind::Number(3.0), TokenKind::Semi, TokenKind::Eof]
+        );
     }
 }

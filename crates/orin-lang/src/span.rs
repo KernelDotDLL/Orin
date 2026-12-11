@@ -43,11 +43,29 @@ impl Span {
             } else {
                 other.line
             },
-            column: if self.start <= other.end {
+            column: if self.start <= other.start {
                 self.column
             } else {
                 other.column
-            }
+            },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merge_keeps_the_earlier_start_and_column() {
+        let early = Span::new(1, 2, 1, 2);
+        let late = Span::new(5, 6, 1, 6);
+        let merged = early.merge(late);
+        assert_eq!((merged.start, merged.end), (1, 6));
+        assert_eq!((merged.line, merged.column), (1, 2));
+
+        let reversed = late.merge(early);
+        assert_eq!((reversed.start, reversed.end), (1, 6));
+        assert_eq!((reversed.line, reversed.column), (1, 2));
     }
 }

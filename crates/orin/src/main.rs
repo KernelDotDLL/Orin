@@ -327,7 +327,7 @@ fn print_help() {
     println!("  repl            interactive prompt");
     println!("  ast <file>      print the syntax tree (--debug for spans)");
     println!("  check <file>    parse only");
-    println!("  disasm <file>   print bytecode (checkpoint 8)");
+    println!("  disasm <file>   print bytecode");
 }
 
 // Keep the import used once error rendering moves into a shared helper.

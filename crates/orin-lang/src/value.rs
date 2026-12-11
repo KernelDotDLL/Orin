@@ -5,13 +5,13 @@
 //! function body run many times with different values.
 
 use crate::ast::{FunctionDecl, Stmt};
+use crate::environment::Environment;
 use crate::error::{OrinError, OrinResult};
 use crate::interpreter::Interpreter;
 use crate::vm::VmClosure;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
-use crate::environment::Environment;
 // ----------------------------------------------------------------------
 // Arity: how many arguments a function accepts
 // ----------------------------------------------------------------------
@@ -78,10 +78,10 @@ impl fmt::Debug for NativeFunction {
 
 pub struct Function {
     pub decl: Rc<FunctionDecl>,
-    /// The environment where the task was written. This is what makes
-    /// closures work: the task remembers names, not just its parameters.
+    /// The environment where the function was written. This is what makes
+    /// closures work: the function remembers names, not just its parameters.
     pub closure: Rc<RefCell<Environment>>,
-    /// Kept for error messages after the task escapes its source file.
+    /// Kept for error messages after the function escapes its source file.
     pub source_name: String,
 }
 
@@ -277,7 +277,7 @@ impl Value {
         }
     }
 
-    /// Text shown by `say` at the top level. Strings are not quoted.
+    /// Text shown by `print` at the top level. Strings are not quoted.
     pub fn display(&self) -> String {
         self.format(false, &mut Vec::new(), 0)
     }
@@ -369,8 +369,8 @@ impl Value {
                     let b = b.borrow();
                     a.len() == b.len()
                         && a.iter()
-                        .zip(b.iter())
-                        .all(|(x, y)| x.equals(y, seen, depth + 1))
+                            .zip(b.iter())
+                            .all(|(x, y)| x.equals(y, seen, depth + 1))
                 };
                 seen.pop();
                 result
@@ -389,9 +389,9 @@ impl Value {
                     let b = b.borrow();
                     a.len() == b.len()
                         && a.iter().all(|(key, value)| {
-                        b.get(key)
-                            .is_some_and(|other| value.equals(other, seen, depth + 1))
-                    })
+                            b.get(key)
+                                .is_some_and(|other| value.equals(other, seen, depth + 1))
+                        })
                 };
                 seen.pop();
                 result
@@ -469,7 +469,7 @@ pub fn format_number(number: f64) -> String {
     }
 }
 
-/// Helper used by builtins that need a task's body later.
+/// Helper used by builtins that need a function's body later.
 pub fn body_of(decl: &FunctionDecl) -> &[Stmt] {
     &decl.body
 }

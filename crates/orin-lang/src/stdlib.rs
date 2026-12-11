@@ -537,3 +537,113 @@ fn clock(_: &mut Interpreter, _: &[Value]) -> OrinResult<Value> {
     Ok(Value::Number(seconds))
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::interpreter::Output;
+
+    fn run(source: &str) -> Result<String, crate::error::OrinError> {
+        let mut interpreter = Interpreter::with_output(Output::Buffer(String::new()));
+        interpreter.eval(source, "test.orin")?;
+        Ok(interpreter.take_output())
+    }
+
+    #[test]
+    fn length_type_and_conversion() {
+        assert_eq!(
+            run(r#"print len("héllo"); print len([1, 2]); print type(1); print num("2.5") + 1;"#)
+                .unwrap(),
+            "5\n2\nnumber\n3.5\n"
+        );
+    }
+
+    #[test]
+    fn push_pop_keys_values() {
+        let source = r#"
+            var items = [1];
+            push(items, 2);
+            push(items, 3);
+            print items;
+            print pop(items);
+            var m = {a: 1, b: 2};
+            print keys(m);
+            print values(m);
+            print has(m, "a");
+            print remove(m, "a");
+            print m;
+        "#;
+        assert_eq!(
+            run(source).unwrap(),
+            "[1, 2, 3]\n3\n[\"a\", \"b\"]\n[1, 2]\ntrue\n1\n{\"b\": 2}\n"
+        );
+    }
+
+    #[test]
+    fn join_split_slice_and_contains() {
+        let source = r#"
+            print join(["a", "b", "c"], "-");
+            print split("a,b,c", ",");
+            print slice([10, 20, 30, 40], 1, 3);
+            print slice("hello", 1, -1);
+            print contains("hello", "ell");
+            print contains([1, 2, 3], 2);
+        "#;
+        assert_eq!(
+            run(source).unwrap(),
+            "a-b-c\n[\"a\", \"b\", \"c\"]\n[20, 30]\nell\ntrue\ntrue\n"
+        );
+    }
+
+    #[test]
+    fn string_toolkit() {
+        let source = r#"
+            print upper("Orin");
+            print lower("ORIN");
+            print trim("  hi  ");
+            print replace("a-b-c", "-", "+");
+            print starts_with("hello", "he");
+            print ends_with("hello", "lo");
+            print find("hello", "ll");
+            print find("hello", "zz");
+            print repeat("ab", 3);
+            print chars("abc");
+            print lines("a\nb\nc");
+            print format("hello {}, you are {}!", "Ada", 36);
+            print format("{{literal}} {}", 1);
+        "#;
+        assert_eq!(
+            run(source).unwrap(),
+            "ORIN\norin\nhi\na+b+c\ntrue\ntrue\n2\n-1\nababab\n[\"a\", \"b\", \"c\"]\n[\"a\", \"b\", \"c\"]\nhello Ada, you are 36!\n{literal} 1\n"
+        );
+    }
+
+    #[test]
+    fn range_and_math() {
+        assert_eq!(
+            run("print range(4); print range(2, 5); print range(5, 0, -2); print sqrt(9); print min(3, 1, 2);")
+                .unwrap(),
+            "[0, 1, 2, 3]\n[2, 3, 4]\n[5, 3, 1]\n3\n1\n"
+        );
+    }
+
+    #[test]
+    fn assert_reports_its_message() {
+        let err = run("assert(1 == 2, \"math is broken\");").unwrap_err();
+        assert!(err.message.contains("math is broken"));
+    }
+
+    #[test]
+    fn type_errors_are_clear() {
+        let err = run("len(1);").unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Type);
+        assert!(err.message.contains("len works on"));
+    }
+
+    #[test]
+    fn format_argument_count_is_checked() {
+        let err = run("format(\"{} {}\", 1);").unwrap_err();
+        assert!(err.message.contains("more `{}` placeholders"));
+        let err = run("format(\"{}\", 1, 2);").unwrap_err();
+        assert!(err.message.contains("unused argument"));
+    }
+}

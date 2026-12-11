@@ -1285,3 +1285,183 @@ fn instruction_text(instruction: &Instruction, chunk: &Chunk) -> String {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::interpreter::Output;
+
+    fn run_vm(source: &str) -> Result<(String, Value), OrinError> {
+        let interpreter = Interpreter::with_output(Output::Buffer(String::new()));
+        let mut vm = Vm::new(interpreter);
+        let value = vm.eval(source, "test.orin")?;
+        Ok((vm.take_output(), value))
+    }
+
+    fn run_tree(source: &str) -> Result<(String, Value), OrinError> {
+        let mut interpreter = Interpreter::with_output(Output::Buffer(String::new()));
+        let value = interpreter.eval(source, "test.orin")?;
+        Ok((interpreter.take_output(), value))
+    }
+
+    fn compare(source: &str) {
+        let tree = run_tree(source).unwrap();
+        let vm = run_vm(source).unwrap();
+        assert_eq!(tree.0, vm.0, "output mismatch for:\n{source}");
+        assert_eq!(tree.1, vm.1, "result mismatch for:\n{source}");
+    }
+
+    #[test]
+    fn conformance_arithmetic_and_variables() {
+        compare("var x = 1 + 2 * 3; print x; x => x + 1; x;");
+    }
+
+    #[test]
+    fn conformance_conditionals_and_loops() {
+        compare(
+            r#"
+            var total = 0;
+            var i = 0;
+            while i < 5 {
+                i => i + 1;
+                if i == 2 { continue; }
+                if i == 4 { break; }
+                total => total + i;
+            }
+            print total;
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_functions_and_closures() {
+        compare(
+            r#"
+            fn make_counter(start) {
+                var count = start;
+                return fn() {
+                    count => count + 1;
+                    return count;
+                };
+            }
+            var counter = make_counter(10);
+            print counter();
+            print counter();
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_recursion() {
+        compare(
+            r#"
+            fn fib(n) {
+                if n < 2 { return n; }
+                return fib(n - 1) + fib(n - 2);
+            }
+            print fib(10);
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_collections_and_for() {
+        compare(
+            r#"
+            var items = [1, 2, 3];
+            var total = 0;
+            for n in items { total => total + n; }
+            print total;
+            for ch in "abc" { print ch; }
+            var m = {a: 1, b: 2};
+            for key in m { print key, m[key]; }
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_loop_closures_capture_each_iteration() {
+        compare(
+            r#"
+            var fns = [];
+            for i in [1, 2, 3] {
+                push(fns, fn() { return i; });
+            }
+            print fns[0](), fns[1](), fns[2]();
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_nested_loops_and_break() {
+        compare(
+            r#"
+            var total = 0;
+            for i in [1, 2, 3] {
+                for j in [1, 2, 3] {
+                    if j == 2 { break; }
+                    total => total + i;
+                }
+            }
+            print total;
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_return_inside_loop() {
+        compare(
+            r#"
+            fn find(items, target) {
+                for item in items {
+                    if item == target { return item; }
+                }
+                return nil;
+            }
+            print find([1, 2, 3], 2);
+            print find([1, 2, 3], 9);
+        "#,
+        );
+    }
+
+    #[test]
+    fn conformance_short_circuit() {
+        compare("print false and (1 / 0 == 0); print true or (1 / 0 == 0);");
+    }
+
+    #[test]
+    fn vm_reports_division_by_zero() {
+        let err = run_vm("print 1 / 0;").unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Runtime);
+        assert!(err.message.contains("division by zero"));
+    }
+
+    #[test]
+    fn vm_errors_carry_a_call_stack() {
+        let err = run_vm("fn a() { return b(); } fn b() { return 1 / 0; } a();").unwrap_err();
+        let names: Vec<&str> = err
+            .trace
+            .iter()
+            .map(|frame| frame.function.as_str())
+            .collect();
+        assert_eq!(names, vec!["b", "a"]);
+    }
+
+    #[test]
+    fn vm_respects_the_step_limit() {
+        let interpreter = Interpreter::with_output(Output::Buffer(String::new()));
+        let mut vm = Vm::new(interpreter);
+        vm.interpreter_mut().set_max_steps(50);
+        let err = vm
+            .eval("while true { var x = 1; }", "test.orin")
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Limit);
+    }
+
+    #[test]
+    fn disassembly_mentions_key_instructions() {
+        let text = disassemble("var x = 1; print x;", "test.orin").unwrap();
+        assert!(text.contains("DefineName"));
+        assert!(text.contains("Print"));
+        assert!(text.contains("Return"));
+    }
+}
