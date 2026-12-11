@@ -1,0 +1,30 @@
+// Checkpoint 6 demo: strings, lists, maps, and the standard library.
+
+var words = split("the quick brown fox", " ");
+print words;
+print join(words, " | ");
+print "length:", len(words);
+print "type:", type(words);
+print "has fox:", contains(words, "fox");
+
+push(words, "jumps");
+print words;
+print "popped:", pop(words);
+
+print "keys:", keys({a: 1, b: 2});
+print "range:", range(5);
+print "slice:", slice(range(10), 2, 6);
+print "min:", min(3, 1, 4, 1, 5);
+print "max:", max(3, 1, 4, 1, 5);
+print "sqrt(16):", sqrt(16);
+print "num:", num("42") + 8;
+print "slice text:", slice("hello", 1, -1);
+
+print "upper:", upper("orin");
+print "trim:", trim("  padded  ");
+print "replace:", replace("a-b-c", "-", "+");
+print "find:", find("hello", "ll");
+print "format:", format("hello {}, you are {}!", "Ada", 36);
+
+assert(len(words) == 4, "expected four words");
+print "all good";

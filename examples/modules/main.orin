@@ -1,0 +1,7 @@
+use "./math.orin" as math;
+
+print math.square(6);
+print math.cube(3);
+print math.pi;
+print has(math, "_private");
+print format("area = {}", math.pi * math.square(2));

@@ -1,0 +1,12 @@
+print "loading math module";
+
+fn square(x) {
+    return x * x;
+}
+
+fn cube(x) {
+    return x * x * x;
+}
+
+var pi = 3.14159;
+var _private = "hidden";

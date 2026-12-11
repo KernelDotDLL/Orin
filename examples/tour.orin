@@ -1,0 +1,48 @@
+use "./modules/math.orin" as math;
+
+// declaration and assignment
+var answer = 42;
+var name = "Orin";
+print "hello", name, answer;
+answer => answer + 1;
+
+var numbers = [1, 2, 3, 4];
+var total = 0;
+for n in numbers {
+    total => total + n;
+}
+print "total", total;
+
+if total > 5 {
+    print "big";
+} else if total == 10 {
+    print "exactly ten";
+} else {
+    print "small";
+}
+
+var i = 0;
+while i < 3 {
+    print i;
+    i => i + 1;
+}
+
+fn add(a, b) {
+    return a + b;
+}
+print add(2, 3);
+
+var double = fn(x) { return x * 2; };
+print double(21);
+
+for n in [1, 2, 3, 4] {
+    if n == 2 { continue; }
+    if n == 4 { break; }
+    print n;
+}
+
+var person = {"name": "Ada", age: 36};
+print person.name;
+print person["name"];
+
+print math.square(7);

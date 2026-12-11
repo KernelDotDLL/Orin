@@ -1,0 +1,31 @@
+// Checkpoint 6 demo: values, scope, conditionals, loops, collections.
+
+var name = "Orin";
+var answer = 42;
+print "hello", name, answer;
+
+var scores = [10, 20, 30];
+scores[0] => 11;
+print scores;
+print scores[-1];
+
+var person = {"name": "Ada", age: 36};
+print person.name;
+person.name => "Grace";
+print person["name"];
+
+var total = 0;
+var i = 1;
+while i <= 5 {
+    total => total + i;
+    i => i + 1;
+}
+print "sum 1..5 =", total;
+
+if total > 20 {
+    print "large";
+} else if total == 15 {
+    print "exactly fifteen";
+} else {
+    print "small";
+}

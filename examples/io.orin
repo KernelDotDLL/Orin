@@ -1,0 +1,4 @@
+print args;
+var path = args[0];
+write_file(path, "hello from orin");
+print read_file(path);

@@ -1,0 +1,49 @@
+// Checkpoint 6 demo: functions, closures, recursion, iteration.
+
+fn add(a, b) {
+    return a + b;
+}
+print add(2, 3);
+
+fn double(x) {
+    x * 2;          // the last expression is returned implicitly
+}
+print double(21);
+
+fn make_counter(start) {
+    var count = start;
+    return fn() {
+        count => count + 1;
+        return count;
+    };
+}
+
+var counter = make_counter(10);
+print counter();
+print counter();
+var fresh = make_counter(0);
+print fresh();
+print counter();      // still independent
+
+fn fib(n) {
+    if n < 2 { return n; }
+    return fib(n - 1) + fib(n - 2);
+}
+print "fib(10) =", fib(10);
+
+var total = 0;
+for n in [1, 2, 3, 4, 5] {
+    if n == 2 { continue; }
+    if n == 5 { break; }
+    total => total + n;
+}
+print "total =", total;
+
+for letter in "abc" {
+    print letter;
+}
+
+var record = {"name": "Orin", "version": 1};
+for key in record {
+    print key, "=", record[key];
+}
